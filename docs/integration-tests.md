@@ -87,6 +87,7 @@ One row per real vulnerability in `tests/integration/`; see the README ("Integra
 | `broccoli2shell` | CVE-2026-111497 | `raptor.IgnoredStatusReturn` | brotli `e61745a` (1.0.9) → `50a9b70` (1.0.10) |
 | `libsmb2-dcerpc-carray-alloc` | CVE-2026-115505 | `raptor.UncheckedAllocProduct` | libsmb2 `312feca` → `a79f691` (6.3) |
 | `freeimage-iff-pbm-rle` | CVE-2026-118752 | `raptor.UncheckedCursorWrite` | FreeImage `5af27d0` → `38fbe82` (3.19.22) |
+| `openssl-base64-encode-loop-guard` | CVE-2026-121481 | `raptor.SignedLoopCounterOverflow` | openssl `888fa4e` → `fb4d336` (openssl#33652, not merged; encoder loops unchanged, no fixed-side sink) |
 | `nginx-quic-create-stream-drain` | CVE-2026-121810 | `raptor.ReusableConnectionWhileBusy` | nginx `1d1d861` → `b5252da` (1.31.9, 1.30.7) |
 | `nginx-h2-send-window-refund` | CVE-2026-123007 | `raptor.UncappedCreditReplenish` | nginx `e39708e` → `e27f5fa` (1.31.9, 1.30.7) |
 | `ruby-case-map-sharp-s` | GHSA-34m4-m9fh-gqp5 (no CVE yet) | `raptor.LoopGuardOutpacedByWrites` | Ruby `cdd499e` → `b841d6f` (3.4.13, 4.0.10, 3.3.14) |
@@ -127,6 +128,7 @@ One row per real vulnerability in `tests/integration/`; see the README ("Integra
 | `raptor.LoopGuardOutpacedByWrites` | 2 |
 | `raptor.NarrowedCopyLength` | 2 |
 | `raptor.ReusableConnectionWhileBusy` | 2 |
+| `raptor.SignedLoopCounterOverflow` | 2 |
 | `raptor.SumBoundsCheckWraps` | 2 |
 | `raptor.UncappedCreditReplenish` | 2 |
 | `raptor.UncheckedRandomRead` | 2 |
@@ -140,7 +142,6 @@ One row per real vulnerability in `tests/integration/`; see the README ("Integra
 | `raptor.InsecureApiScanf` | 1 |
 | `raptor.NegativeLengthUnchecked` | 1 |
 | `raptor.PostDecrementOffByOne` | 1 |
-| `raptor.SignedLoopCounterOverflow` | 1 |
 | `raptor.SizeFieldIgnoresCapacity` | 1 |
 | `raptor.TaintedLengthInCopy` | 1 |
 | `raptor.UncheckedInputIndex` | 1 |

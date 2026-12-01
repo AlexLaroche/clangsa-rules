@@ -1,0 +1,40 @@
+{
+  "name": "openssl-base64-encode-loop-guard",
+  "cve": "CVE-2026-121481",
+  "repo": "https://github.com/openssl/openssl.git",
+  "vulnerable": "888fa4ed34b478cb4c39eef0281b9c5e7e223227",
+  "fixed": "fb4d336e2d9a23b89f3a1f478b0ed7bebc8b13e6",
+  "fixed_note": "Head of openssl#33652 (not merged as of 2026-11-30; its base is the vulnerable commit). The fix rejects dlen > (INT_MAX / 4) * 3 in the public EVP_EncodeBlock() (crypto/evp/encode.c) and leaves the encoder loops unchanged, so they are still reported at this commit and the fixed side checks no sink; moving the check into the loops' own functions is openssl#33812",
+  "setup": [
+    [
+      "./Configure",
+      "no-asm"
+    ],
+    [
+      "make",
+      "build_generated"
+    ]
+  ],
+  "checker": "raptor.SignedLoopCounterOverflow",
+  "args": [
+    "-mavx2",
+    "-I.",
+    "-Iinclude"
+  ],
+  "args_note": "-mavx2 defines __AVX2__, which compiles encode_base64_avx2 (b64_avx2_common.h) in a no-asm build",
+  "files": {
+    "crypto/evp/enc_b64_scalar.c": {
+      "vulnerable": [
+        "for \\(i = 0; i \\+ 2 < dlen; i \\+= 3\\) \\{"
+      ],
+      "fixed": []
+    },
+    "crypto/evp/enc_b64_avx2.c": {
+      "vulnerable": [
+        "for \\(; i \\+ 100 <= srclen; i \\+= 96\\) \\{",
+        "for \\(; i \\+ 28 <= srclen; i \\+= 24\\) \\{"
+      ],
+      "fixed": []
+    }
+  }
+}
