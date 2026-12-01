@@ -15,6 +15,20 @@ reported with the flag as the checker, e.g. "-Wmisleading-indentation":
   -Wstring-compare          `s == "literal"` compares pointers
   -Wmisleading-indentation  `if (c) goto fail; goto fail;` (Apple goto fail)
   -Wunreachable-code        code that can never run
+  -Wtautological-overlap-compare  `x != a || x != b` is always true
+  -Wtautological-constant-out-of-range-compare  `u8 > 255` is always false
+  -Wtautological-pointer-compare  `&x == NULL` is always false
+  -Wpointer-bool-conversion `if (arr)` / `if (func)` is always true
+  -Wlogical-not-parentheses `!x == y` negates x, not the comparison
+  -Wconstant-logical-operand `x && 4` (meant `x & 4`)
+  -Wsizeof-pointer-memaccess `memcpy(d, s, sizeof(d))` with d a pointer
+  -Wsizeof-array-argument   `sizeof(param)` on an array parameter (a pointer)
+  -Walloc-size              `malloc(sizeof(T) - 1)` smaller than the type stored
+  -Warray-bounds            constant index past the end of an array
+  -Wshift-count-overflow    shift by >= the type's width
+  -Wunsequenced             `i = i++` / `a[i] = i++` (undefined order)
+On OpenSSL master (2c112b2, 1185 TUs) the twelve after -Wunreachable-code
+report nothing; they are kept for code that has not been through clang -Wall.
 Each TU's source file is also read for bidi control characters left open at
 the end of a line (Trojan Source, CVE-2021-42574; GCC's -Wbidi-chars, which
 clang lacks), reported as "bidi-control" (`--no-bidi` skips it).
@@ -46,7 +60,13 @@ def keep_w(flag):
     return flag.startswith(('-Wno-', '-Wp,-D', '-Wp,-U'))
 
 
-DEFAULT_WARNINGS = 'string-compare,misleading-indentation,unreachable-code'
+DEFAULT_WARNINGS = ','.join([
+    'string-compare', 'misleading-indentation', 'unreachable-code',
+    'tautological-overlap-compare', 'tautological-constant-out-of-range-compare',
+    'tautological-pointer-compare', 'pointer-bool-conversion', 'logical-not-parentheses',
+    'constant-logical-operand', 'sizeof-pointer-memaccess', 'sizeof-array-argument',
+    'alloc-size', 'array-bounds', 'shift-count-overflow', 'unsequenced',
+])
 
 
 def build_flags(entry):

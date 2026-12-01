@@ -60,10 +60,15 @@ A whole project, with its real build flags from `compile_commands.json`
 tools/scan.py compile_commands.json -o findings.json -j 8 [--filter REGEX]
 ```
 
-`scan.py` also runs a parse-only pass per file for three compiler warnings that
+`scan.py` also runs a parse-only pass per file for compiler warnings that
 catch bug patterns no checker needs to reimplement, reported with the flag as
 the checker: `-Wstring-compare` (`s == "literal"`), `-Wmisleading-indentation`
-(Apple's `goto fail`) and `-Wunreachable-code`. `--warnings ''` skips it.
+(Apple's `goto fail`), `-Wunreachable-code`, and twelve that cover patterns
+Smatch reports and our checkers do not, such as always-true/false comparisons
+(`x != a || x != b`, `u8 > 255`, `if (arr)`), `!x == y`, `x && 4`,
+`sizeof` of a pointer in `memcpy`, constant out-of-bounds indexes, oversized
+shifts and unsequenced `i = i++` (the full list is in `tools/scan.py`).
+`--warnings ''` skips it.
 
 It also reads each TU's source file for bidirectional control characters
 (U+202A-202E, U+2066-2069) left open at the end of a line, reported as
