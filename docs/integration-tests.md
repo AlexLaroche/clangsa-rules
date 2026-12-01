@@ -66,6 +66,7 @@ One row per real vulnerability in `tests/integration/`; see the README ("Integra
 | `freerdp-avc444-buffer-alloc` | CVE-2026-55191 | `raptor.UncheckedAllocProduct` | FreeRDP `3248c0c` → `97f40b9` |
 | `open-isns-attr-decode-free` | CVE-2026-55995 | `raptor.FreedFieldNotCleared` | open-isns `296d533` → `56718d4` |
 | `hydra-ntlm-response-sprintf` | CVE-2026-56766 | `raptor.UnboundedCopyToStackArray` | THC-Hydra `2d7330f` → `9cc84c2` |
+| `glib-gvariant-tuple-padding-guard` | CVE-2026-58010 | `raptor.IndexGuardOffByOne` | GLib `046f9a1` → `8338414` (glib#3915) |
 | `trafficserver-mime-u16-assert` | CVE-2026-58154 (CVE-2026-58152, CVE-2026-58158) | `raptor.AssertOnlyBound` | Apache Traffic Server `9d13175` → `8a7a963` |
 | `thrift-header-negative-string-length` | CVE-2026-58662 | `raptor.NegativeLengthUnchecked` | Thrift `0ab16e3` → `f961cdb` |
 | `freerdp-rdpsnd-client-formats-free` | CVE-2026-63652 | `raptor.FreedFieldNotCleared` | FreeRDP `2701474` → `caf653c` |
@@ -138,6 +139,7 @@ One row per real vulnerability in `tests/integration/`; see the README ("Integra
 | `raptor.CommandInjection` | 1 |
 | `raptor.FreeAfterFailedUnlink` | 1 |
 | `raptor.IncorrectUseOfSizeof` | 1 |
+| `raptor.IndexGuardOffByOne` | 1 |
 | `raptor.InsecureApiRandSrand` | 1 |
 | `raptor.InsecureApiScanf` | 1 |
 | `raptor.NegativeLengthUnchecked` | 1 |

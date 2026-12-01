@@ -1,0 +1,53 @@
+{
+  "name": "glib-gvariant-tuple-padding-guard",
+  "cve": "CVE-2026-58010",
+  "repo": "https://gitlab.gnome.org/GNOME/glib.git",
+  "vulnerable": "046f9a1d699a738a182fa2080e5d65b1d1c6288c",
+  "fixed": "8338414f6560216efe67d3cbf549e32f8630252a",
+  "fixed_note": "gvariant: Fix an off-by-one error in an offset comparison (glib#3915): gvs_tuple_is_normal's padding loop checked `offset > value.size || value.data[offset] != '\\0'`, reading value.data[value.size]; the fix uses `>=`",
+  "setup": [
+    [
+      "sh",
+      "-c",
+      "git init -q subprojects/gvdb && cd subprojects/gvdb && git fetch -q --depth 1 https://gitlab.gnome.org/GNOME/gvdb.git 2b42fc75f09dbe1cd1057580b5782b08f2dcb400 && git -c advice.detachedHead=false checkout -q FETCH_HEAD"
+    ],
+    [
+      "meson",
+      "setup",
+      "_b",
+      "-Dtests=false",
+      "-Dintrospection=disabled",
+      "-Dman-pages=disabled",
+      "-Ddocumentation=false",
+      "-Dlibmount=disabled",
+      "-Dselinux=disabled",
+      "-Dsysprof=disabled",
+      "-Dlibelf=disabled",
+      "-Dnls=disabled"
+    ],
+    [
+      "ninja",
+      "-C",
+      "_b",
+      "glib/gversionmacros.h",
+      "glib/glib-visibility.h"
+    ]
+  ],
+  "setup_note": "subprojects/gvdb is a submodule with a relative URL, fetched here at the pinned revision; meson generates glibconfig.h, config.h and the two headers built here; libpcre2-8 and libffi fall back to meson wraps when their -dev packages are missing",
+  "checker": "raptor.IndexGuardOffByOne",
+  "args": [
+    "-std=gnu99",
+    "-I_b/glib",
+    "-I_b",
+    "-Iglib",
+    "-I.",
+    "-D_GNU_SOURCE",
+    "-DG_LOG_DOMAIN=\"GLib\"",
+    "-DGLIB_COMPILATION"
+  ],
+  "files": {
+    "glib/gvariant-serialiser.c": [
+      "if \\(offset >=? value\\.size \\|\\| value\\.data\\[offset\\] != '\\\\0'\\)"
+    ]
+  }
+}
