@@ -1470,3 +1470,76 @@ int option_fp(const char *p)
 	}
 	return 0;
 }
+
+// A constant-length copy (the source's own extent) into a destination whose
+// capacity is unknown here and that comes with no size: the length is the
+// interface contract, there is nothing to compare it with (hostap
+// `get_bssid(void *priv, u8 *bssid)`, cursors into frames built by the caller).
+struct bss_info { unsigned char own_addr[6]; unsigned char anonce[32]; };
+int get_own_addr(const struct bss_info *bss, unsigned char *addr)
+{
+	// ok: raptor-use-of-source-size-in-copy
+	memcpy(addr, bss->own_addr, sizeof(bss->own_addr));
+	return 0;
+}
+unsigned char *put_anonce(const struct bss_info *bss, unsigned char *pos)
+{
+	// ok: raptor-use-of-source-size-in-copy
+	memcpy(pos, bss->anonce, sizeof(bss->anonce));
+	return pos + sizeof(bss->anonce);
+}
+// Into a known smaller destination: still reported.
+void addr_into_small(const struct bss_info *bss)
+{
+	unsigned char small[4];
+	// ruleid: raptor-use-of-source-size-in-copy
+	memcpy(small, bss->anonce, sizeof(bss->anonce));
+	(void)small;
+}
+
+// `&arr[k]` holds the rest of the array, not one element (hostap
+// `os_memcpy(&pmkid[2 + RSN_SELECTOR_LEN], sm->pmkid, PMKID_LEN)`).
+struct sm_info { unsigned char pmkid[16]; };
+void put_pmkid_kde(const struct sm_info *sm)
+{
+	unsigned char pmkid[2 + 4 + 16];
+	// ok: raptor-use-of-source-size-in-copy
+	memcpy(&pmkid[2 + 4], sm->pmkid, sizeof(sm->pmkid));
+	(void)pmkid;
+}
+void put_pmkid_too_far(const struct sm_info *sm)
+{
+	unsigned char pmkid[2 + 4 + 16];
+	// ruleid: raptor-use-of-source-size-in-copy
+	memcpy(&pmkid[10], sm->pmkid, sizeof(sm->pmkid));
+	(void)pmkid;
+}
+
+// An element copied with its own length into a cursor after a room check
+// (hostap beacon.c `if (!ie || 2U + ie[1] > len) return pos;`, wpa_auth.c
+// `if (kde + kde_len - pos >= 2 + ftie[1])`).
+unsigned char *put_elem(const unsigned char *ie, unsigned char *pos, size_t len)
+{
+	if (!ie || 2U + ie[1] > len)
+		return pos;
+	// ok: raptor-use-of-source-size-in-copy
+	memcpy(pos, ie, 2 + ie[1]);
+	return pos + 2 + ie[1];
+}
+unsigned char *put_elem_around(const unsigned char *ie, unsigned char *pos,
+			       unsigned char *end)
+{
+	if (end - pos >= 2 + ie[1]) {
+		// ok: raptor-use-of-source-size-in-copy
+		memcpy(pos, ie, 2 + ie[1]);
+		pos += 2 + ie[1];
+	}
+	return pos;
+}
+// No room check: still reported.
+unsigned char *put_elem_unchecked(const unsigned char *ie, unsigned char *pos)
+{
+	// ruleid: raptor-use-of-source-size-in-copy
+	memcpy(pos, ie, 2 + ie[1]);
+	return pos + 2 + ie[1];
+}

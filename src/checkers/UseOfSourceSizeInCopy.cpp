@@ -19,7 +19,9 @@
 // from above before a copy into an array (libuv `if ((size_t)(z - p) >=
 // PATH_MAX) continue; memcpy(b, p, z - p);`).
 // Nor a constant length (`sizeof(src)`) that the destination can hold (an
-// array, `&obj`, a field at least that large), or a constant-length copy into
+// array, `&obj`, a field at least that large), or into a destination of
+// unknown capacity that comes with no size (`get_bssid(priv, u8 *bssid)`,
+// a cursor: hostap), or a constant-length copy into
 // a caller's buffer `(pbDst, cbDst)` whose size cbDst is checked by an exiting
 // guard before it or an `if` around it (SymCrypt key encoders writing
 // fixed-size fields after `if (cbDst != TOTAL) return ERR;`). Both for mem*
@@ -378,6 +380,19 @@ bool boundedAbove(const Stmt *Body, const CallExpr *Call, const Expr *Len,
 std::optional<uint64_t> staticBytes(const Expr *Dst, ASTContext &Ctx) {
   const Expr *E = stripCasts(Dst);
   if (const auto *UO = dyn_cast<UnaryOperator>(E); UO && UO->getOpcode() == UO_AddrOf) {
+    // `&arr[k]`: the rest of the array for a constant k, unknown otherwise.
+    if (const auto *AS = dyn_cast<ArraySubscriptExpr>(UO->getSubExpr()->IgnoreParens())) {
+      const Expr *Base = AS->getBase()->IgnoreParenImpCasts();
+      const auto *CAT = dyn_cast<ConstantArrayType>(
+          Base->getType()->getUnqualifiedDesugaredType());
+      Expr::EvalResult R;
+      if (!CAT || !fixedCapacity(Base) || AS->getIdx()->isValueDependent() ||
+          !AS->getIdx()->EvaluateAsInt(R, Ctx) || R.Val.getInt().isNegative())
+        return std::nullopt;
+      uint64_t N = CAT->getSize().getZExtValue(), K = R.Val.getInt().getZExtValue();
+      uint64_t Elem = Ctx.getTypeSizeInChars(CAT->getElementType()).getQuantity();
+      return K >= N ? 0 : (N - K) * Elem;
+    }
     QualType T = UO->getSubExpr()->getType();
     if (T->isPointerType() || T->isIncompleteType() || T->isVoidType())
       return std::nullopt;
@@ -424,6 +439,30 @@ const ParmVarDecl *destParam(const Expr *Dst, const Stmt *Body) {
       Other = true;
   });
   return Other ? nullptr : P;
+}
+
+// Dst points to raw bytes (void, char, unsigned char): its type says nothing
+// about its capacity, unlike `struct addr *` whose pointee size bounds it.
+bool byteBuffer(const Expr *Dst) {
+  QualType T = stripCasts(Dst)->getType();
+  if (!T->isPointerType())
+    return false;
+  QualType P = T->getPointeeType();
+  return P->isVoidType() || P->isCharType() ||
+         P->isSpecificBuiltinType(BuiltinType::UChar) ||
+         P->isSpecificBuiltinType(BuiltinType::SChar);
+}
+
+// Dst is a caller's buffer that comes with its size: the integer parameter
+// right after it (`(pbDst, cbDst)`).
+bool hasDestSize(const Expr *Dst, const Stmt *Body) {
+  const ParmVarDecl *P = destParam(Dst, Body);
+  if (!P)
+    return false;
+  const auto *FD = dyn_cast<FunctionDecl>(P->getDeclContext());
+  unsigned I = P->getFunctionScopeIndex() + 1;
+  return FD && I < FD->getNumParams() &&
+         FD->getParamDecl(I)->getType()->isIntegerType();
 }
 
 // A constant-length copy into a caller's buffer whose size argument (the
@@ -478,7 +517,7 @@ public:
           Bad = (declaredWithSize(Src, Len, Ctx) &&
                  !declaredWithSize(Dst, Len, Ctx)) ||
                 (containsExpr(Len, Src) && !sameObjectSize(Dst, Len, Ctx) &&
-                 !(fixedCapacity(Dst) &&
+                 !((fixedCapacity(Dst) || byteBuffer(Dst)) &&
                    boundedAbove(Body, CE, Len, Len, Ctx)));
           Bad = Bad && !allocatedFor(Body, CE, Dst, Len, Ctx);
           // A constant length that the destination can hold, or a
@@ -490,7 +529,8 @@ public:
             if (auto K = constantLen(Len, Ctx)) {
               auto Cap = staticBytes(Dst, Ctx);
               Bad = !((Cap && *K <= *Cap) ||
-                      destSizeChecked(Body, CE, Dst, Ctx.getSourceManager()));
+                      destSizeChecked(Body, CE, Dst, Ctx.getSourceManager()) ||
+                      (!Cap && byteBuffer(Dst) && !hasDestSize(Dst, Body)));
             }
           if (!Bad && fixedCapacity(Dst))
             if (const Expr *T = sourceLength(Src, Len))
