@@ -391,3 +391,77 @@ int format_unchecked(char *out, size_t size, const char *s)
 	int n = snprintf(out, size, "%s", s);
 	return n;
 }
+
+// Truncation checked through a helper that compares its two parameters
+// (hostap `static inline int os_snprintf_error(size_t size, int res)
+// { return res < 0 || (unsigned int) res >= size; }`).
+static inline int snprintf_error(size_t size, int res)
+{
+	return res < 0 || (unsigned int)res >= size;
+}
+int helper_checked(char *pos, char *end, const char *s)
+{
+	int ret;
+	// ok: raptor-unsafe-ret-snprintf-vsnprintf
+	ret = snprintf(pos, end - pos, "name=%s\n", s);
+	if (snprintf_error(end - pos, ret))
+		return -1;
+	return ret;
+}
+int helper_checked_branches(char *pos, char *end, const char *s, int full)
+{
+	int res;
+	if (full)
+		// ok: raptor-unsafe-ret-snprintf-vsnprintf
+		res = snprintf(pos, end - pos, "%s full\n", s);
+	else
+		// ok: raptor-unsafe-ret-snprintf-vsnprintf
+		res = snprintf(pos, end - pos, "%s\n", s);
+	if (snprintf_error(end - pos, res))
+		return -1;
+	return res;
+}
+// A helper that only tests the sign does not detect truncation.
+static inline int snprintf_negative(size_t size, int res)
+{
+	(void)size;
+	return res < 0;
+}
+int helper_sign_only(char *pos, char *end, const char *s)
+{
+	int ret;
+	// ruleid: raptor-unsafe-ret-snprintf-vsnprintf
+	ret = snprintf(pos, end - pos, "name=%s\n", s);
+	if (snprintf_negative(end - pos, ret))
+		return -1;
+	return ret;
+}
+// Helper given another size than the call's: still reported.
+int helper_other_size(char *pos, char *end, size_t cap, const char *s)
+{
+	int ret;
+	// ruleid: raptor-unsafe-ret-snprintf-vsnprintf
+	ret = snprintf(pos, end - pos, "name=%s\n", s);
+	if (snprintf_error(cap, ret))
+		return -1;
+	return ret;
+}
+
+// Buffer sized directly by a measure of the same format plus one
+// (hostap wpa_msg: `buflen = vsnprintf(NULL, 0, fmt, ap) + 1;`).
+void msg_measured(const char *fmt, ...)
+{
+	va_list ap;
+	char *buf;
+	int buflen, len;
+	va_start(ap, fmt);
+	// ok: raptor-unsafe-ret-snprintf-vsnprintf
+	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	va_end(ap);
+	buf = malloc(buflen);
+	va_start(ap, fmt);
+	// ok: raptor-unsafe-ret-snprintf-vsnprintf
+	len = vsnprintf(buf, buflen, fmt, ap);
+	va_end(ap);
+	write_log(1, buf, len);
+}

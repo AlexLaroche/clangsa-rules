@@ -8,7 +8,8 @@
 // arguments (`n = snprintf(NULL, 0, F, a); buf = malloc(n + 1);
 // snprintf(buf, n + 1, F, a)`: nghttp2, nghttp3), and a result compared
 // with the size given to the call (`if (len < 0 || len >= (int)sizeof(tmp))`:
-// OpenVPN), which detects truncation.
+// OpenVPN), which detects truncation, also through a helper that compares
+// the two (`os_snprintf_error(end - pos, ret)`: hostap).
 #include "ApiUtil.h"
 #include "Common.h"
 #include "Registry.h"
@@ -71,6 +72,17 @@ void valuesOf(const VarDecl *V, const Stmt *Body,
   }
 }
 
+// X without a trailing `+ k` (k >= 1): `vsnprintf(NULL, 0, fmt, ap) + 1`.
+const Expr *plusConstant(const Expr *X, ASTContext &Ctx) {
+  if (const auto *B = dyn_cast<BinaryOperator>(X->IgnoreParenImpCasts());
+      B && B->getOpcode() == BO_Add) {
+    Expr::EvalResult E;
+    if (B->getRHS()->EvaluateAsInt(E, Ctx) && E.Val.getInt().isStrictlyPositive())
+      return B->getLHS();
+  }
+  return X;
+}
+
 // Was CE's size computed from the result of a measuring call with the same
 // format and arguments (through at most one local holding the size)?
 bool sizedByMeasure(const CallExpr *CE, const Stmt *Body, ASTContext &Ctx) {
@@ -87,7 +99,7 @@ bool sizedByMeasure(const CallExpr *CE, const Stmt *Body, ASTContext &Ctx) {
       llvm::SmallVector<const Expr *, 4> Vs;
       valuesOf(V, Body, Vs);
       for (const Expr *X : Vs)
-        if (const auto *M = dyn_cast<CallExpr>(raptor::strip(X));
+        if (const auto *M = dyn_cast<CallExpr>(raptor::strip(plusConstant(X, Ctx)));
             M && M != CE && M->getNumArgs() >= 3 &&
             raptor::isOneOf(raptor::calleeName(M), {"snprintf", "vsnprintf"}) &&
             isMeasure(M, Ctx) && formatAndArgs(M, Ctx) == Want)

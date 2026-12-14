@@ -107,9 +107,39 @@ inline std::string squeezedText(const clang::Expr *E, clang::ASTContext &Ctx) {
   return T;
 }
 
+// F's body compares (<, <=, >, >=) its parameter A with its parameter B
+// (hostap `os_snprintf_error(size, res)`: `res < 0 || (unsigned) res >= size`).
+inline bool comparesParams(const clang::FunctionDecl *F, unsigned A, unsigned B) {
+  const clang::FunctionDecl *Def = nullptr;
+  if (!F || !F->hasBody(Def) || !Def || A >= Def->getNumParams() ||
+      B >= Def->getNumParams())
+    return false;
+  const clang::ParmVarDecl *PA = Def->getParamDecl(A), *PB = Def->getParamDecl(B);
+  auto Is = [](const clang::Expr *E, const clang::ParmVarDecl *P) {
+    const auto *R = llvm::dyn_cast<clang::DeclRefExpr>(E->IgnoreParenCasts());
+    return R && R->getDecl() == P;
+  };
+  bool Found = false;
+  std::function<void(const clang::Stmt *)> Walk = [&](const clang::Stmt *S) {
+    if (!S || Found)
+      return;
+    if (const auto *BO = llvm::dyn_cast<clang::BinaryOperator>(S);
+        BO && BO->isRelationalOp() &&
+        ((Is(BO->getLHS(), PA) && Is(BO->getRHS(), PB)) ||
+         (Is(BO->getLHS(), PB) && Is(BO->getRHS(), PA))))
+      Found = true;
+    for (const clang::Stmt *C : S->children())
+      Walk(C);
+  };
+  Walk(Def->getBody());
+  return Found;
+}
+
 // V is compared (<, <=, >, >=) somewhere in Body with the same expression as
 // Size, the size given to the call that produced it: the caller detects
-// truncation (`if (n >= size)`, `n < cap ? n : cap - 1`).
+// truncation (`if (n >= size)`, `n < cap ? n : cap - 1`). A call passing V
+// and Size to a helper that compares those two parameters counts too
+// (`if (os_snprintf_error(end - pos, ret))`).
 inline bool comparedWithSize(const clang::VarDecl *V, const clang::Expr *Size,
                              const clang::Stmt *Body, clang::ASTContext &Ctx) {
   std::string Want = squeezedText(Size, Ctx);
@@ -119,6 +149,17 @@ inline bool comparedWithSize(const clang::VarDecl *V, const clang::Expr *Size,
   std::function<void(const clang::Stmt *)> Walk = [&](const clang::Stmt *S) {
     if (!S || Found)
       return;
+    if (const auto *CE = llvm::dyn_cast<clang::CallExpr>(S)) {
+      for (unsigned I = 0; I < CE->getNumArgs() && !Found; ++I) {
+        const auto *R = llvm::dyn_cast<clang::DeclRefExpr>(CE->getArg(I)->IgnoreParenCasts());
+        if (!R || R->getDecl() != V)
+          continue;
+        for (unsigned J = 0; J < CE->getNumArgs() && !Found; ++J)
+          if (J != I && squeezedText(CE->getArg(J), Ctx) == Want &&
+              comparesParams(CE->getDirectCallee(), I, J))
+            Found = true;
+      }
+    }
     if (const auto *BO = llvm::dyn_cast<clang::BinaryOperator>(S);
         BO && BO->isRelationalOp()) {
       for (auto [A, B] : {std::pair{BO->getLHS(), BO->getRHS()},
